@@ -32,20 +32,6 @@ func (a *app) refreshModelProfiles() {
 		}
 		selectCombo(combo, selected)
 	}
-	if a.modelDetailsLabel != 0 {
-		text := "No saved model"
-		if hasModels {
-			text = fmt.Sprintf("%s  /  %s", a.cfg.Model, a.cfg.Provider)
-		}
-		setControlText(a.modelDetailsLabel, text)
-	}
-	if a.endpointLabel != 0 {
-		endpoint := ""
-		if hasModels {
-			endpoint = a.cfg.Endpoint
-		}
-		setControlText(a.endpointLabel, endpoint)
-	}
 	a.refreshConnectionUI()
 }
 
