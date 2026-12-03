@@ -25,7 +25,6 @@ const (
 	idSave            = 100
 	idTest            = 101
 	idInspect         = 102
-	idHide            = 103
 	idQuit            = 104
 	idPad             = 105
 	idPause           = 106
@@ -312,11 +311,10 @@ func (a *app) buildSettings() {
 	h = a.label("Only approved apps are read. Password fields are skipped. No clipboard, OCR, or text logs.", 24, 536, 704, 20)
 	pSendMessage.Call(h, 0x30, a.smallFont, 1)
 	a.separator(24, 572, 704)
-	a.button("Save settings", idSave, 24, 588, 128)
-	a.button("Test model", idTest, 168, 588, 128)
-	a.button("Open test pad", idPad, 312, 588, 128)
-	a.button("Inspect in 3s", idInspect, 456, 588, 128)
-	a.button("Hide to tray", idHide, 600, 588, 128)
+	a.button("Test model", idTest, 24, 588, 164)
+	a.button("Open text pad", idPad, 204, 588, 164)
+	a.button("Inspect in 3s", idInspect, 384, 588, 164)
+	a.button("Save settings", idSave, 564, 588, 164)
 	a.statusLabel = a.statusText(a.window, "", 0, 24, 636, 704, 44)
 	a.shortcutLabel = a.statusText(a.window, "", 0, 24, 680, 704, 28)
 }
@@ -867,9 +865,6 @@ func windowProc(w uintptr, m uint32, wp, lp uintptr) uintptr {
 				}
 			case idPad:
 				a.openPad()
-			case idHide:
-				pShowWindow.Call(a.window, 0)
-				a.notify("TypeNext is in the system tray. Double-click its icon to reopen settings.")
 			case idQuit:
 				a.invalidate(false)
 				pPostQuitMessage.Call(0)
