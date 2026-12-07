@@ -56,7 +56,7 @@ func newModelProfileTestApp(t *testing.T) *app {
 			t.Fatalf("settings control %d was not created", id)
 		}
 	}
-	if a.modelDetailsLabel == 0 || a.endpointLabel == 0 || a.connectionLabel == 0 || a.statusLabel == 0 {
+	if a.connectionLabel == 0 || a.statusLabel == 0 {
 		t.Fatal("settings status labels were not created")
 	}
 	return a
@@ -89,15 +89,6 @@ func TestSavedModelSelectionPersistsAndPreservesPendingSettings(t *testing.T) {
 	}
 	if comboIndex(a.controls[ctrlSavedModel]) != 1 || windowText(a.controls[ctrlSavedModel]) != "Coding" {
 		t.Fatal("saved-model selector does not show the active connection")
-	}
-	details := windowText(a.modelDetailsLabel)
-	for _, want := range []string{a.cfg.Model, a.cfg.Provider} {
-		if !strings.Contains(details, want) {
-			t.Errorf("connection details %q do not contain %q", details, want)
-		}
-	}
-	if got := windowText(a.endpointLabel); got != a.cfg.Endpoint {
-		t.Errorf("endpoint label = %q, want %q", got, a.cfg.Endpoint)
 	}
 	count, _, _ := pSendMessage.Call(a.controls[ctrlSavedModel], 0x146, 0, 0) // CB_GETCOUNT
 	if count != 2 {
@@ -137,8 +128,7 @@ func TestSavedModelSelectionPersistsAndPreservesPendingSettings(t *testing.T) {
 func TestSavedModelSelectionFailureRestoresActiveConnection(t *testing.T) {
 	a := newModelProfileTestApp(t)
 	before := a.cfg.Clone()
-	details := windowText(a.modelDetailsLabel)
-	endpoint := windowText(a.endpointLabel)
+	connection := windowText(a.connectionLabel)
 	// A directory at the destination reliably prevents replacing the config file.
 	if err := os.Mkdir(a.configPath, 0700); err != nil {
 		t.Fatal(err)
@@ -153,8 +143,8 @@ func TestSavedModelSelectionFailureRestoresActiveConnection(t *testing.T) {
 	if !reflect.DeepEqual(a.cfg, before) {
 		t.Fatal("failed persistence mutated the active or saved model configuration")
 	}
-	if comboIndex(a.controls[ctrlSavedModel]) != 0 || windowText(a.controls[ctrlSavedModel]) != "Writing" || windowText(a.modelDetailsLabel) != details || windowText(a.endpointLabel) != endpoint {
-		t.Fatal("failed persistence did not restore the original selection and details")
+	if comboIndex(a.controls[ctrlSavedModel]) != 0 || windowText(a.controls[ctrlSavedModel]) != "Writing" || windowText(a.connectionLabel) != connection {
+		t.Fatal("failed persistence did not restore the original selection and connection status")
 	}
 	if windowText(a.controls[ctrlPause]) != "1700" {
 		t.Fatal("failed selection discarded pending main-window edits")
@@ -195,12 +185,6 @@ func TestSavedModelRemovalPersistsAndPreservesPendingSettings(t *testing.T) {
 	count, _, _ := pSendMessage.Call(a.controls[ctrlSavedModel], 0x146, 0, 0) // CB_GETCOUNT
 	if count != 1 || comboIndex(a.controls[ctrlSavedModel]) != 0 || windowText(a.controls[ctrlSavedModel]) != "Coding" {
 		t.Fatal("saved-model selector did not remove the old entry and select the remaining connection")
-	}
-	if details := windowText(a.modelDetailsLabel); !strings.Contains(details, a.cfg.Model) || !strings.Contains(details, a.cfg.Provider) {
-		t.Fatalf("connection details did not refresh: %q", details)
-	}
-	if got := windowText(a.endpointLabel); got != a.cfg.Endpoint {
-		t.Errorf("endpoint label = %q, want %q", got, a.cfg.Endpoint)
 	}
 	persisted, err := core.LoadConfig(a.configPath)
 	if err != nil {
@@ -307,8 +291,6 @@ func TestSavedModelRemovalShowsUnapprovedFallbackConnection(t *testing.T) {
 func TestSavedModelRemovalFailurePreservesConfigurationAndSuggestion(t *testing.T) {
 	a := newModelProfileTestApp(t)
 	before := a.cfg.Clone()
-	details := windowText(a.modelDetailsLabel)
-	endpoint := windowText(a.endpointLabel)
 	connection := windowText(a.connectionLabel)
 	// A directory at the destination reliably prevents replacing the config file.
 	if err := os.Mkdir(a.configPath, 0700); err != nil {
@@ -326,8 +308,8 @@ func TestSavedModelRemovalFailurePreservesConfigurationAndSuggestion(t *testing.
 		t.Fatal("failed persistence mutated the active or saved model configuration")
 	}
 	count, _, _ := pSendMessage.Call(a.controls[ctrlSavedModel], 0x146, 0, 0) // CB_GETCOUNT
-	if count != 2 || comboIndex(a.controls[ctrlSavedModel]) != 0 || windowText(a.controls[ctrlSavedModel]) != "Writing" || windowText(a.modelDetailsLabel) != details || windowText(a.endpointLabel) != endpoint || windowText(a.connectionLabel) != connection {
-		t.Fatal("failed removal changed the original selector or connection details")
+	if count != 2 || comboIndex(a.controls[ctrlSavedModel]) != 0 || windowText(a.controls[ctrlSavedModel]) != "Writing" || windowText(a.connectionLabel) != connection {
+		t.Fatal("failed removal changed the original selector or connection status")
 	}
 	if windowText(a.controls[ctrlPause]) != "1700" {
 		t.Fatal("failed removal discarded pending main-window edits")
@@ -364,11 +346,8 @@ func TestLastSavedModelRemovalLeavesEmptyConnectionAndAllowsSettingsSave(t *test
 	if summary := strings.ToLower(a.connectionSummary()); !strings.Contains(summary, "no saved model") {
 		t.Fatalf("missing empty connection summary: %q", summary)
 	}
-	if details := strings.ToLower(windowText(a.modelDetailsLabel)); !strings.Contains(details, "no saved model") {
-		t.Fatalf("missing empty saved model details: %q", details)
-	}
-	if endpoint := windowText(a.endpointLabel); endpoint != "" {
-		t.Fatalf("empty connection still displays an endpoint: %q", endpoint)
+	if got := windowText(a.connectionLabel); got != a.connectionSummary() {
+		t.Fatalf("empty connection status = %q, want %q", got, a.connectionSummary())
 	}
 	persisted, err := core.LoadConfig(a.configPath)
 	if err != nil {
@@ -407,6 +386,9 @@ func TestModelConnectionControlsDoNotOverlap(t *testing.T) {
 	if heading == 0 {
 		t.Fatalf("find connection section heading: %v", err)
 	}
+	if details, _, _ := user32.NewProc("FindWindowExW").Call(a.window, 0, uintptr(unsafe.Pointer(u16("STATIC"))), uintptr(unsafe.Pointer(u16("Connection")))); details != 0 {
+		t.Fatal("main window still shows the Connection details row")
+	}
 	bounds := func(w uintptr) rect {
 		t.Helper()
 		var r rect
@@ -425,8 +407,8 @@ func TestModelConnectionControlsDoNotOverlap(t *testing.T) {
 	if button.Top < title.Bottom || selector.Top < title.Bottom || newModel.Top < title.Bottom {
 		t.Fatalf("model connection controls must sit below the connection heading: heading=%+v button=%+v selector=%+v newModel=%+v", title, button, selector, newModel)
 	}
-	if newModel.Left <= selector.Right || button.Left <= newModel.Right {
-		t.Fatalf("New model must have gaps between the selector and API settings: button=%+v selector=%+v newModel=%+v", button, selector, newModel)
+	if button.Left <= selector.Right || newModel.Left <= button.Right {
+		t.Fatalf("expected selector, API settings, and New model in order with gaps: selector=%+v apiSettings=%+v newModel=%+v", selector, button, newModel)
 	}
 	// Native combo boxes and buttons have slightly different rendered heights.
 	tolerance := int32(a.s(4))

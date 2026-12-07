@@ -25,7 +25,6 @@ const (
 	idSave            = 100
 	idTest            = 101
 	idInspect         = 102
-	idHide            = 103
 	idQuit            = 104
 	idPad             = 105
 	idPause           = 106
@@ -61,8 +60,6 @@ type app struct {
 	apiWindow         uintptr
 	apiDraft          core.Config
 	connectionLabel   uintptr
-	modelDetailsLabel uintptr
-	endpointLabel     uintptr
 	lastRemoteRequest time.Time
 	testRunning       bool
 
@@ -162,7 +159,7 @@ func Run() error {
 	if v, _, err := pRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); v == 0 {
 		return fmt.Errorf("register window: %v", err)
 	}
-	a.window, e = a.createSettingsWindow("TypeNext — writing completion", 100, 70, 784, 0)
+	a.window, e = a.createSettingsWindow("TypeNext — writing completion", 100, 70, 732, 0)
 	if a.window == 0 {
 		return fmt.Errorf("create settings window: %v", e)
 	}
@@ -294,38 +291,32 @@ func (a *app) buildSettings() {
 	a.sectionLabel(a.window, "1  Connect a model", 24, 118, 704, 24)
 	a.label("Saved model", 24, 156, 100, 24)
 	a.control("COMBOBOX", "", ctrlSavedModel, 132, 152, 296, 240, 0x10003)
-	a.button("New model", idAPINew, 444, 150, 128)
-	a.button("API settings…", idAPI, 588, 150, 140)
-	a.label("Connection", 24, 196, 100, 24)
-	// Separate single-line labels keep native ellipsis from collapsing the URL
-	// onto the model/protocol line.
-	a.modelDetailsLabel = a.control("STATIC", "", 0, 132, 196, 596, 20, 0x4080) // SS_ENDELLIPSIS | SS_NOPREFIX
-	a.endpointLabel = a.control("STATIC", "", 0, 132, 220, 596, 20, 0x4080)
-	a.connectionLabel = a.statusText(a.window, "", 0, 24, 248, 704, 44)
-	a.sectionLabel(a.window, "2  Choose the interaction", 24, 308, 704, 24)
-	a.checkbox("Automatic suggestions after a typing pause", ctrlAuto, 24, 340, 704, a.cfg.Auto)
-	a.checkbox("Tab accepts a finished suggestion (recommended)", ctrlTab, 24, 372, 704, a.cfg.AcceptTab)
+	a.button("API settings…", idAPI, 444, 150, 140)
+	a.button("New model", idAPINew, 600, 150, 128)
+	a.connectionLabel = a.statusText(a.window, "", 0, 24, 196, 704, 44)
+	a.sectionLabel(a.window, "2  Choose the interaction", 24, 256, 704, 24)
+	a.checkbox("Automatic suggestions after a typing pause", ctrlAuto, 24, 288, 704, a.cfg.Auto)
+	a.checkbox("Tab accepts a finished suggestion (recommended)", ctrlTab, 24, 320, 704, a.cfg.AcceptTab)
 	// Three equal 224-pixel groups, separated by 16-pixel gutters.
-	a.label("Pause (ms)", 24, 420, 100, 24)
-	a.control("EDIT", strconv.Itoa(a.cfg.DebounceMS), ctrlPause, 132, 416, 116, 28, 0x12000)
-	a.label("Before caret", 264, 420, 100, 24)
-	a.control("EDIT", strconv.Itoa(a.cfg.PrefixChars), ctrlPrefix, 372, 416, 116, 28, 0x12000)
-	a.label("After caret", 504, 420, 100, 24)
-	a.control("EDIT", strconv.Itoa(a.cfg.SuffixChars), ctrlSuffix, 612, 416, 116, 28, 0x12000)
-	a.sectionLabel(a.window, "3  Approve applications", 24, 464, 368, 24)
-	h = a.control("STATIC", "One executable name per line", 0, 408, 468, 320, 20, 2) // SS_RIGHT
+	a.label("Pause (ms)", 24, 368, 100, 24)
+	a.control("EDIT", strconv.Itoa(a.cfg.DebounceMS), ctrlPause, 132, 364, 116, 28, 0x12000)
+	a.label("Before caret", 264, 368, 100, 24)
+	a.control("EDIT", strconv.Itoa(a.cfg.PrefixChars), ctrlPrefix, 372, 364, 116, 28, 0x12000)
+	a.label("After caret", 504, 368, 100, 24)
+	a.control("EDIT", strconv.Itoa(a.cfg.SuffixChars), ctrlSuffix, 612, 364, 116, 28, 0x12000)
+	a.sectionLabel(a.window, "3  Approve applications", 24, 412, 368, 24)
+	h = a.control("STATIC", "One executable name per line", 0, 408, 416, 320, 20, 2) // SS_RIGHT
 	pSendMessage.Call(h, 0x30, a.smallFont, 1)
-	a.control("EDIT", strings.Join(a.cfg.AllowedApps, "\r\n"), ctrlAllowed, 24, 496, 704, 80, 0x211044)
-	h = a.label("Only approved apps are read. Password fields are skipped. No clipboard, OCR, or text logs.", 24, 588, 704, 20)
+	a.control("EDIT", strings.Join(a.cfg.AllowedApps, "\r\n"), ctrlAllowed, 24, 444, 704, 80, 0x211044)
+	h = a.label("Only approved apps are read. Password fields are skipped. No clipboard, OCR, or text logs.", 24, 536, 704, 20)
 	pSendMessage.Call(h, 0x30, a.smallFont, 1)
-	a.separator(24, 624, 704)
-	a.button("Save settings", idSave, 24, 640, 128)
-	a.button("Test model", idTest, 168, 640, 128)
-	a.button("Open test pad", idPad, 312, 640, 128)
-	a.button("Inspect in 3s", idInspect, 456, 640, 128)
-	a.button("Hide to tray", idHide, 600, 640, 128)
-	a.statusLabel = a.statusText(a.window, "", 0, 24, 688, 704, 44)
-	a.shortcutLabel = a.statusText(a.window, "", 0, 24, 732, 704, 28)
+	a.separator(24, 572, 704)
+	a.button("Test model", idTest, 24, 588, 164)
+	a.button("Open text pad", idPad, 204, 588, 164)
+	a.button("Inspect in 3s", idInspect, 384, 588, 164)
+	a.button("Save settings", idSave, 564, 588, 164)
+	a.statusLabel = a.statusText(a.window, "", 0, 24, 636, 704, 44)
+	a.shortcutLabel = a.statusText(a.window, "", 0, 24, 680, 704, 28)
 }
 func windowText(w uintptr) string {
 	n, _, _ := pGetWindowTextLength.Call(w)
@@ -874,9 +865,6 @@ func windowProc(w uintptr, m uint32, wp, lp uintptr) uintptr {
 				}
 			case idPad:
 				a.openPad()
-			case idHide:
-				pShowWindow.Call(a.window, 0)
-				a.notify("TypeNext is in the system tray. Double-click its icon to reopen settings.")
 			case idQuit:
 				a.invalidate(false)
 				pPostQuitMessage.Call(0)
