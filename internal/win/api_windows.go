@@ -235,7 +235,7 @@ func (a *app) saveAPI() bool {
 	c := a.apiConnectionFields()
 	// Request options are not shown in API settings; every saved model uses the defaults.
 	d := core.DefaultConfig()
-	c.DisableThinking, c.SendTemperature, c.ReasoningEffort = d.DisableThinking, d.SendTemperature, d.ReasoningEffort
+	c.SendTemperature = d.SendTemperature
 	c.MaxTokens, c.TimeoutSeconds = d.MaxTokens, d.TimeoutSeconds
 	if err := c.Validate(); err != nil {
 		a.apiMessage(err.Error())

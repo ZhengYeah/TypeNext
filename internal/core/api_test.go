@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -216,7 +217,6 @@ func TestRemoteHTTPSStreamingAndAuthentication(t *testing.T) {
 	})
 	cfg.APIKeyEnv = "TYPENEXT_REMOTE_TEST_KEY"
 	cfg.SendTemperature = false
-	cfg.ReasoningEffort = "none"
 	cfg.PrefixChars = 32
 	cfg.SuffixChars = 2
 	got, err := client.Complete(context.Background(), cfg, TextContext{Prefix: strings.Repeat("中", 100), Suffix: "abcdef", Process: "INTERNAL_METADATA", FocusID: "INTERNAL_METADATA"}, func(p string) {
@@ -363,30 +363,41 @@ func TestCompatibleResponseVariants(t *testing.T) {
 }
 
 func TestRequestOptionsByProvider(t *testing.T) {
-	for _, host := range []string{"api.openai.com", "api.deepseek.com", "api.custom.test"} {
-		t.Run(host, func(t *testing.T) {
-			cfg := remoteConfig("https://" + host + "/v1")
+	for _, tc := range []struct {
+		host, model string
+		want        map[string]any
+	}{
+		{"maas.qianwenaiapi.com", "qwen3.7-plus", map[string]any{"enable_thinking": false}},
+		{"ap-southeast-1.maas.qwencloudapi.com", "custom-model", map[string]any{"enable_thinking": false}},
+		{"api.deepseek.com", "deepseek-v4-pro", map[string]any{"thinking": map[string]any{"type": "disabled"}}},
+		{"openrouter.ai", "qwen/qwen-plus", map[string]any{"reasoning": map[string]any{"enabled": false}}},
+		{"api.openai.com", "gpt-5.4", map[string]any{"reasoning_effort": "none"}},
+		{"api.openai.com", "gpt-4o-mini", nil},
+		{"api.custom.test", "custom-model", map[string]any{"reasoning_effort": "none"}},
+	} {
+		t.Run(tc.host+"/"+tc.model, func(t *testing.T) {
+			cfg := remoteConfig("https://" + tc.host + "/v1")
+			cfg.Model = tc.model
 			cfg.SendTemperature = false
 			client := NewClient()
 			client.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 				var body map[string]any
-				json.NewDecoder(r.Body).Decode(&body)
-				if body["temperature"] != nil || body["reasoning_effort"] != nil || body["max_tokens"] != nil {
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				if body["temperature"] != nil || body["max_tokens"] != nil {
 					t.Error("unexpected optional parameter")
 				}
 				if body["max_completion_tokens"] != float64(cfg.MaxTokens) {
 					t.Error("missing budget")
 				}
-				if host == "api.openai.com" && body["store"] != false {
+				if tc.host == "api.openai.com" && body["store"] != false {
 					t.Error("missing store=false")
 				}
-				if host == "api.deepseek.com" {
-					think, ok := body["thinking"].(map[string]any)
-					if !ok || think["type"] != "disabled" {
-						t.Error("missing thinking override")
+				for _, key := range []string{"enable_thinking", "thinking", "reasoning", "reasoning_effort", "chat_template_kwargs"} {
+					if !reflect.DeepEqual(body[key], tc.want[key]) {
+						t.Errorf("%s = %#v, want %#v", key, body[key], tc.want[key])
 					}
-				} else if body["thinking"] != nil {
-					t.Error("vendor parameter sent to wrong provider")
 				}
 				return response("text/event-stream", sampleSSE), nil
 			})
@@ -430,15 +441,17 @@ func TestAPIConfigDefaultsAndPersistence(t *testing.T) {
 	}
 }
 
-func TestLegacyTokenParameterUsesFixedCompletionLimit(t *testing.T) {
+func TestLegacyRequestOptions(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	legacy := `{
 		"provider": "openai-compatible", "endpoint": "http://localhost:1234/v1", "model": "existing-model",
 		"api_key_environment_variable": "", "max_tokens": 128, "timeout_seconds": 45,
-		"token_parameter": "max_tokens", "active_model_profile": "Existing",
+		"token_parameter": "max_tokens", "disable_thinking": false, "reasoning_effort": "high",
+		"active_model_profile": "Existing",
 		"model_profiles": [{
 			"name": "Existing", "provider": "openai-compatible", "endpoint": "http://localhost:1234/v1",
-			"model": "existing-model", "max_tokens": 128, "timeout_seconds": 45, "token_parameter": "max_tokens"
+			"model": "existing-model", "max_tokens": 128, "timeout_seconds": 45, "token_parameter": "max_tokens",
+			"disable_thinking": false, "reasoning_effort": "high"
 		}]
 	}`
 	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
@@ -463,6 +476,9 @@ func TestLegacyTokenParameterUsesFixedCompletionLimit(t *testing.T) {
 		if body["max_completion_tokens"] != float64(128) || body["max_tokens"] != nil {
 			t.Errorf("legacy selection changed the completion limit: %v", body)
 		}
+		if body["reasoning_effort"] != "none" || !reflect.DeepEqual(body["chat_template_kwargs"], map[string]any{"enable_thinking": false}) {
+			t.Error("legacy profile did not request non-thinking mode")
+		}
 		return response("text/event-stream", sampleSSE), nil
 	})
 	if _, err := client.Complete(context.Background(), cfg, TextContext{}, nil); err != nil {
@@ -475,8 +491,10 @@ func TestLegacyTokenParameterUsesFixedCompletionLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(data), `"token_parameter"`) {
-		t.Fatal("saving retained the obsolete token parameter selector")
+	for _, key := range []string{`"token_parameter"`, `"disable_thinking"`, `"reasoning_effort"`} {
+		if strings.Contains(string(data), key) {
+			t.Errorf("saving retained the obsolete setting %s", key)
+		}
 	}
 }
 
@@ -518,7 +536,6 @@ func TestAPIKeyValidationAndConfigBounds(t *testing.T) {
 		}
 	}
 	for _, mutate := range []func(*Config){
-		func(c *Config) { c.ReasoningEffort = "invalid" },
 		func(c *Config) { c.APIKeyEnv = "API\nKEY" },
 		func(c *Config) { c.MaxTokens = 4097 },
 		func(c *Config) { c.EncryptedAPIKeys = map[string]string{"scope": "plaintext-secret"} },

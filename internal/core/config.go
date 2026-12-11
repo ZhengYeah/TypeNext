@@ -23,7 +23,6 @@ type Config struct {
 	RemoteConsent    string            `json:"approved_remote_endpoint,omitempty"`
 	EncryptedAPIKeys map[string]string `json:"encrypted_api_keys,omitempty"`
 	SendTemperature  bool              `json:"send_temperature"`
-	ReasoningEffort  string            `json:"reasoning_effort,omitempty"`
 
 	SuggestHotkey      string   `json:"suggest_hotkey"`
 	AcceptHotkey       string   `json:"accept_hotkey"`
@@ -33,7 +32,6 @@ type Config struct {
 	Model              string   `json:"model"`
 	Auto               bool     `json:"automatic_suggestions"`
 	AcceptTab          bool     `json:"accept_with_tab"`
-	DisableThinking    bool     `json:"disable_thinking"`
 	DebounceMS         int      `json:"debounce_ms"`
 	PrefixChars        int      `json:"prefix_characters"`
 	SuffixChars        int      `json:"suffix_characters"`
@@ -48,7 +46,7 @@ func DefaultConfig() Config {
 	return Config{SuggestHotkey: "Ctrl+Space", AcceptHotkey: "Ctrl+Shift+F10", PauseHotkey: "Ctrl+Shift+F11",
 		SendTemperature: true,
 		Provider:        "ollama", Endpoint: "http://127.0.0.1:11434", Model: "qwen3:4b",
-		AcceptTab: true, DisableThinking: true, DebounceMS: 1000, PrefixChars: 1000, SuffixChars: 200,
+		AcceptTab: true, DebounceMS: 1000, PrefixChars: 1000, SuffixChars: 200,
 		MaxTokens: 64, MaxSuggestionChars: 320, TimeoutSeconds: 45,
 		AllowedApps: []string{"chrome.exe", "msedge.exe", "notepad.exe", "typora.exe", "winword.exe", "powerpnt.exe"},
 		APIKeyEnv:   "TYPENEXT_API_KEY"}

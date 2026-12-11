@@ -54,6 +54,26 @@ func (c *Client) apiKey(cfg Config, scope string) (string, error) {
 	return key, nil
 }
 
+func isHostedQwen(host string) bool {
+	switch host {
+	case "maas.qianwenaiapi.com", "maas.qwencloudapi.com",
+		"dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com":
+		return true
+	}
+	return strings.HasSuffix(host, ".maas.qianwenaiapi.com") ||
+		strings.HasSuffix(host, ".maas.qwencloudapi.com") ||
+		strings.HasSuffix(host, ".maas.aliyuncs.com")
+}
+
+// GPT-3.5 and GPT-4 chat models already run without reasoning and can reject
+// an explicit reasoning_effort. Fine-tuned IDs begin with "ft:<base model>:".
+func isNonReasoningGPT(model string) bool {
+	model = strings.TrimPrefix(model, "openai/")
+	model = strings.TrimPrefix(model, "ft:")
+	return strings.HasPrefix(model, "gpt-3.5-") || strings.HasPrefix(model, "gpt-4") ||
+		strings.HasPrefix(model, "chatgpt-4o")
+}
+
 func (c *Client) Complete(ctx context.Context, cfg Config, t TextContext, onPartial func(string)) (string, error) {
 	if err := cfg.Validate(); err != nil {
 		return "", err
@@ -73,9 +93,7 @@ func (c *Client) Complete(ctx context.Context, cfg Config, t TextContext, onPart
 	messages := []map[string]string{{"role": "system", "content": SystemPrompt}, {"role": "user", "content": ContextJSON(t)}}
 	body := map[string]any{"model": cfg.Model, "messages": messages, "stream": true}
 	if cfg.Provider == "ollama" {
-		if cfg.DisableThinking {
-			body["think"] = false
-		}
+		body["think"] = false
 		body["keep_alive"] = "10m"
 		body["options"] = map[string]any{"temperature": 0.2, "num_predict": cfg.MaxTokens}
 	} else {
@@ -83,20 +101,22 @@ func (c *Client) Complete(ctx context.Context, cfg Config, t TextContext, onPart
 		if cfg.SendTemperature {
 			body["temperature"] = 0.2
 		}
-		if cfg.ReasoningEffort != "" {
-			body["reasoning_effort"] = cfg.ReasoningEffort
-		}
-		if cfg.DisableThinking && !cfg.IsRemote() {
-			// llama.cpp and Qwen chat templates need an explicit thinking flag.
-			// The non-thinking toggle takes precedence over the effort selector.
+		host := base.Hostname()
+		switch {
+		case isHostedQwen(host):
+			body["enable_thinking"] = false
+		case host == "api.deepseek.com":
+			body["thinking"] = map[string]string{"type": "disabled"}
+		case host == "openrouter.ai":
+			body["reasoning"] = map[string]bool{"enabled": false}
+		case !cfg.IsRemote():
 			body["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
 			body["reasoning_effort"] = "none"
-		}
-		if base.Hostname() == "api.deepseek.com" && cfg.DisableThinking {
-			body["thinking"] = map[string]string{"type": "disabled"}
+		case !isNonReasoningGPT(cfg.Model):
+			body["reasoning_effort"] = "none"
 		}
 		// This is not a zero-retention guarantee; provider policy still applies.
-		if base.Hostname() == "api.openai.com" {
+		if host == "api.openai.com" {
 			body["store"] = false
 		}
 	}
@@ -262,7 +282,7 @@ func (c *Client) Complete(ctx context.Context, cfg Config, t TextContext, onPart
 					return "", errors.New("invalid Ollama stream")
 				}
 				if v.Error != "" {
-					return "", errors.New("Ollama reported an inference error; check the model name and thinking setting")
+					return "", errors.New("Ollama reported an inference error. Check the model name and its support for non-thinking requests")
 				}
 				if err := emit(v.Message.Content); err != nil {
 					return "", err
@@ -288,7 +308,7 @@ func (c *Client) Complete(ctx context.Context, cfg Config, t TextContext, onPart
 	}
 	result := CleanSuggestion(raw.String(), t, cfg.MaxSuggestionChars)
 	if result == "" {
-		return "", errors.New("model returned no usable continuation; choose a non-thinking model or increase the output-token budget in API settings")
+		return "", errors.New("model returned no usable continuation. Try a longer prefix or a non-thinking model")
 	}
 	return result, nil
 }
@@ -304,7 +324,7 @@ func apiHTTPError(code int) error {
 	hint := "check the provider, model, and request settings"
 	switch code {
 	case 400, 422:
-		hint = "check the model, token parameter, temperature, and reasoning settings in API settings"
+		hint = "check that the model supports Chat Completions and non-thinking requests"
 	case 401:
 		hint = "authentication failed; check your API key"
 	case 403:

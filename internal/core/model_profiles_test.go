@@ -44,8 +44,7 @@ func TestRemoveActiveModelProfileRestoresSavedConnection(t *testing.T) {
 			c := remoteConfig("https://api.example.com/v1")
 			c.Auto, c.AllowRemoteAuto = true, true
 			c.APIKeyEnv = "REMOTE_KEY"
-			c.ReasoningEffort = "high"
-			c.SendTemperature, c.DisableThinking = false, false
+			c.SendTemperature = false
 			c.MaxTokens, c.TimeoutSeconds = 256, 90
 			c.EncryptedAPIKeys = map[string]string{c.RemoteConsent: "dpapi:shared-key"}
 			if !approved {
@@ -87,8 +86,8 @@ func TestRemoveActiveModelProfileRestoresSavedConnection(t *testing.T) {
 func TestRemoveLastModelProfilePersistsEmptyState(t *testing.T) {
 	c := remoteConfig("https://api.example.com/v1")
 	c.AllowRemoteAuto, c.Auto = true, true
-	c.APIKeyEnv, c.ReasoningEffort = "REMOTE_KEY", "high"
-	c.SendTemperature, c.DisableThinking = false, false
+	c.APIKeyEnv = "REMOTE_KEY"
+	c.SendTemperature = false
 	c.MaxTokens, c.TimeoutSeconds = 512, 100
 	c.DebounceMS, c.PrefixChars, c.SuffixChars = 1500, 1200, 250
 	c.MaxSuggestionChars = 400
@@ -211,7 +210,6 @@ func TestModelProfileMigration(t *testing.T) {
 	legacy := remoteConfig("https://api.example.com/v1")
 	legacy.Model = "existing-model"
 	legacy.AllowRemoteAuto = true
-	legacy.ReasoningEffort = "low"
 	legacy.SendTemperature = false
 	legacy.APIKeyEnv = "EXISTING_API_KEY"
 	legacy.EncryptedAPIKeys = map[string]string{legacy.RemoteConsent: "dpapi:existing-key"}
@@ -254,8 +252,6 @@ func TestModelProfilesSwitchConnectionsOnly(t *testing.T) {
 	remote.APIKeyEnv = "REMOTE_KEY"
 	remote.AllowRemoteAuto = true
 	remote.SendTemperature = false
-	remote.ReasoningEffort = "high"
-	remote.DisableThinking = false
 	remote.MaxTokens = 512
 	remote.TimeoutSeconds = 90
 	remote.currentModelProfile("Remote").apply(&c)

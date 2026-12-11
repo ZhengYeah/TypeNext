@@ -22,8 +22,6 @@ type ModelProfile struct {
 	AllowRemoteAuto bool   `json:"allow_automatic_remote_requests"`
 	RemoteConsent   string `json:"approved_remote_endpoint,omitempty"`
 	SendTemperature bool   `json:"send_temperature"`
-	ReasoningEffort string `json:"reasoning_effort,omitempty"`
-	DisableThinking bool   `json:"disable_thinking"`
 	MaxTokens       int    `json:"max_tokens"`
 	TimeoutSeconds  int    `json:"timeout_seconds"`
 }
@@ -33,8 +31,7 @@ func (c Config) currentModelProfile(name string) ModelProfile {
 		Name: name, Provider: c.Provider, Endpoint: c.Endpoint, Model: c.Model,
 		APIKeyEnv: c.APIKeyEnv, AllowRemote: c.AllowRemote, AllowRemoteAuto: c.AllowRemoteAuto,
 		RemoteConsent:   c.RemoteConsent,
-		SendTemperature: c.SendTemperature, ReasoningEffort: c.ReasoningEffort,
-		DisableThinking: c.DisableThinking, MaxTokens: c.MaxTokens, TimeoutSeconds: c.TimeoutSeconds,
+		SendTemperature: c.SendTemperature, MaxTokens: c.MaxTokens, TimeoutSeconds: c.TimeoutSeconds,
 	}
 }
 
@@ -42,8 +39,7 @@ func (p ModelProfile) apply(c *Config) {
 	c.Provider, c.Endpoint, c.Model = p.Provider, p.Endpoint, p.Model
 	c.APIKeyEnv, c.AllowRemote, c.AllowRemoteAuto = p.APIKeyEnv, p.AllowRemote, p.AllowRemoteAuto
 	c.RemoteConsent = p.RemoteConsent
-	c.SendTemperature, c.ReasoningEffort = p.SendTemperature, p.ReasoningEffort
-	c.DisableThinking, c.MaxTokens, c.TimeoutSeconds = p.DisableThinking, p.MaxTokens, p.TimeoutSeconds
+	c.SendTemperature, c.MaxTokens, c.TimeoutSeconds = p.SendTemperature, p.MaxTokens, p.TimeoutSeconds
 }
 
 // EnsureModelProfiles migrates a configuration predating saved connections.
@@ -214,11 +210,6 @@ func (c Config) validateModelConnection() error {
 	}
 	if c.TimeoutSeconds < 5 || c.TimeoutSeconds > 180 {
 		return errors.New("timeout_seconds must be 5–180")
-	}
-	switch c.ReasoningEffort {
-	case "", "none", "minimal", "low", "medium", "high":
-	default:
-		return errors.New("reasoning_effort must be blank, none, minimal, low, medium, or high")
 	}
 	if len(c.APIKeyEnv) > 200 || strings.ContainsAny(c.APIKeyEnv, "=\r\n\x00") {
 		return errors.New("invalid API-key environment variable name")

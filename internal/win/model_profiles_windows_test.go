@@ -37,7 +37,6 @@ func newModelProfileTestApp(t *testing.T) *app {
 	c.Endpoint = "http://127.0.0.1:1234/v1"
 	c.Model = "coding-model"
 	c.MaxTokens = 128
-	c.DisableThinking = false
 	if err := c.SaveModelProfile("Coding"); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +80,7 @@ func TestSavedModelSelectionPersistsAndPreservesPendingSettings(t *testing.T) {
 
 	selectCombo(a.controls[ctrlSavedModel], 1)
 	a.selectModelProfile()
-	if a.cfg.ActiveModelProfile != "Coding" || a.cfg.Model != "coding-model" || a.cfg.Provider != "openai-compatible" || a.cfg.MaxTokens != 128 || a.cfg.DisableThinking {
+	if a.cfg.ActiveModelProfile != "Coding" || a.cfg.Model != "coding-model" || a.cfg.Provider != "openai-compatible" || a.cfg.MaxTokens != 128 {
 		t.Fatalf("selected connection was not applied: %+v", a.cfg)
 	}
 	if !canceled || a.suggestion != "" || a.candidateReady {
@@ -176,7 +175,7 @@ func TestSavedModelRemovalPersistsAndPreservesPendingSettings(t *testing.T) {
 	revision := a.revision.Load()
 
 	a.removeSavedModel("Writing")
-	if len(a.cfg.ModelProfiles) != 1 || a.cfg.ModelProfiles[0].Name != "Coding" || a.cfg.ActiveModelProfile != "Coding" || a.cfg.Model != "coding-model" || a.cfg.Endpoint != "http://127.0.0.1:1234/v1" || a.cfg.MaxTokens != 128 || a.cfg.DisableThinking {
+	if len(a.cfg.ModelProfiles) != 1 || a.cfg.ModelProfiles[0].Name != "Coding" || a.cfg.ActiveModelProfile != "Coding" || a.cfg.Model != "coding-model" || a.cfg.Endpoint != "http://127.0.0.1:1234/v1" || a.cfg.MaxTokens != 128 {
 		t.Fatalf("removing the active model did not select the first remaining connection: %+v", a.cfg)
 	}
 	if !canceled || a.suggestion != "" || a.candidateReady || a.revision.Load() <= revision {
