@@ -17,9 +17,6 @@ https://github.com/user-attachments/assets/a534bd1d-bcf1-404d-9f40-c05f516756ee
 > [!WARNING]
 > Not applicable to Weixin/WeChat, which has restrictions on accessibility, clipboard use, and keyboard tracking.
 
-> [!TIP]
-> If you are experienced with Go and Windows development, and interested in contributing, feel free to join as a contributor. I may not have time to refine the codebase or add features.
-
 ## Start with an API
 
 1. Run `TypeNext.exe` on Windows x64. TypeNext itself needs no Python, Node, Go, or .NET runtime installation.
@@ -101,13 +98,7 @@ On Windows x64:
 .\scripts\Build.ps1
 ```
 
-Cross-build on Linux/macOS:
-
-```sh
-sh scripts/build.sh
-```
-
-Both scripts write `TypeNext.exe` to the project root. The Windows build runs all automated tests and static analysis; the cross-build runs portable tests and checks the Windows source before compiling. Portable tests use mock HTTP/HTTPS servers and test credentials. Live application compatibility and model responses require manual checks on Windows.
+This script writes `TypeNext.exe` to the project root, and runs all automated tests and static analysis.
 
 ## License
 
